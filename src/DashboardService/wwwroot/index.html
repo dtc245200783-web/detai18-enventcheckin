@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Event Dashboard</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f3f5f9;margin:0;padding:32px;color:#182230}.wrap{max-width:850px;margin:auto}h1{margin-bottom:8px}.muted{color:#667085}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:24px 0}.card{background:white;padding:22px;border-radius:12px;box-shadow:0 2px 8px #0000000c}.number{font-size:34px;font-weight:bold;margin-top:8px}.log{background:white;border-radius:12px;padding:18px;min-height:160px}.item{padding:10px 0;border-bottom:1px solid #eee;font-size:14px}@media(max-width:600px){.cards{grid-template-columns:1fr}}
+</style></head><body><main class="wrap"><h1>Dashboard sự kiện</h1><div class="muted">Thống kê realtime nhận từ RabbitMQ qua SignalR</div>
+<section class="cards"><div class="card">Đăng ký thành công<div class="number" id="registered">0</div></div><div class="card">Đã hủy<div class="number" id="cancelled">0</div></div><div class="card">Đã check-in<div class="number" id="checkedIn">0</div></div></section>
+<section class="log"><h3>Nhật ký sự kiện realtime</h3><div id="logs">Đang kết nối...</div></section></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+<script>
+const logBox=document.getElementById('logs');
+const connection=new signalR.HubConnectionBuilder().withUrl('/dashboardHub').withAutomaticReconnect().build();
+function renderStats(stats){
+ document.getElementById('registered').textContent=stats.registered;
+ document.getElementById('cancelled').textContent=stats.cancelled;
+ document.getElementById('checkedIn').textContent=stats.checkedIn;
+}
+function renderEvent(event,prepend=true){
+ const row=document.createElement('div');row.className='item';
+ const occurredAt=new Date(event.occurredAt).toLocaleString();
+ const data=event.data||{};
+ row.textContent=occurredAt+' - '+event.type+' - '+(data.participantName||'')+' '+(data.email||'');
+ if(prepend)logBox.prepend(row);else logBox.append(row);
+ while(logBox.children.length>12)logBox.lastChild.remove();
+}
+connection.on('EventUpdated',event=>{
+ renderStats(event.stats);
+ renderEvent({type:event.type,occurredAt:event.data.occurredAt,data:event.data});
+});
+connection.start().then(async()=>{
+ const response=await fetch('/stats');
+ if(!response.ok)throw new Error('Không tải được thống kê dashboard.');
+ const stats=await response.json();
+ renderStats(stats);
+ logBox.replaceChildren();
+ for(const event of stats.recentEvents)renderEvent(event,false);
+ if(!stats.recentEvents.length)logBox.textContent='Đã kết nối SignalR. Đang chờ sự kiện...';
+}).catch(error=>logBox.textContent='Không kết nối được: '+error);
+</script></body></html>

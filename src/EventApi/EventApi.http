@@ -1,0 +1,34 @@
+@baseUrl = http://localhost:5080
+@eventId = 1
+
+### List events
+GET {{baseUrl}}/events
+
+### Get event details
+GET {{baseUrl}}/events/{{eventId}}
+
+### Register a participant
+POST {{baseUrl}}/events/{{eventId}}/registrations
+Content-Type: application/json
+
+{
+  "participantName": "Nguyen Van An",
+  "email": "an@example.com"
+}
+
+### Get a registration (replace 1 with the returned ID)
+GET {{baseUrl}}/registrations/1
+
+### Cancel a registration
+DELETE {{baseUrl}}/registrations/1
+
+### Check in with the returned registration code
+POST {{baseUrl}}/registrations/1/checkin
+Content-Type: application/json
+
+{
+  "registrationCode": "EV0123456789"
+}
+
+### List event attendees
+GET {{baseUrl}}/events/{{eventId}}/registrations
