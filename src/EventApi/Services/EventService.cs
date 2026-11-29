@@ -1,10 +1,11 @@
 using System.Data;
+using System.Text.Json;
 using EventApi;
 using Microsoft.EntityFrameworkCore;
 
 namespace EventApi.Services;
 
-public sealed class EventService(AppDb db, IRabbitPublisher publisher) : IEventService
+public sealed class EventService(AppDb db) : IEventService
 {
     private static readonly SemaphoreSlim RegistrationLock = new(1, 1);
 
@@ -45,7 +46,6 @@ public sealed class EventService(AppDb db, IRabbitPublisher publisher) : IEventS
         CancellationToken cancellationToken)
     {
         await RegistrationLock.WaitAsync(cancellationToken);
-        ParticipantEvent publishedEvent;
         RegistrationResponse response;
         try
         {
@@ -101,24 +101,23 @@ public sealed class EventService(AppDb db, IRabbitPublisher publisher) : IEventS
             registration.IsCheckedIn = false;
             registration.CheckedInAt = null;
             await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-
             response = ToResponse(registration);
-            publishedEvent = CreateEvent("ParticipantRegistered", eventItem.Id, registration, participant);
+            var publishedEvent = CreateEvent("ParticipantRegistered", eventItem.Id, registration, participant);
+            AddOutboxMessage("participant.registered", publishedEvent);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         finally
         {
             RegistrationLock.Release();
         }
 
-        await publisher.PublishAsync("participant.registered", publishedEvent, cancellationToken);
         return response;
     }
 
     public async Task CancelAsync(int registrationId, CancellationToken cancellationToken)
     {
         await RegistrationLock.WaitAsync(cancellationToken);
-        ParticipantEvent? publishedEvent = null;
         try
         {
             var registration = await db.Registrations
@@ -134,12 +133,13 @@ public sealed class EventService(AppDb db, IRabbitPublisher publisher) : IEventS
             if (!registration.IsCancelled)
             {
                 registration.IsCancelled = true;
-                await db.SaveChangesAsync(cancellationToken);
-                publishedEvent = CreateEvent(
+                var publishedEvent = CreateEvent(
                     "ParticipantCancelled",
                     registration.EventItemId,
                     registration,
                     registration.Participant);
+                AddOutboxMessage("participant.cancelled", publishedEvent);
+                await db.SaveChangesAsync(cancellationToken);
             }
         }
         finally
@@ -147,10 +147,6 @@ public sealed class EventService(AppDb db, IRabbitPublisher publisher) : IEventS
             RegistrationLock.Release();
         }
 
-        if (publishedEvent is not null)
-        {
-            await publisher.PublishAsync("participant.cancelled", publishedEvent, cancellationToken);
-        }
     }
 
     public async Task<RegistrationResponse> CheckInAsync(
@@ -159,7 +155,6 @@ public sealed class EventService(AppDb db, IRabbitPublisher publisher) : IEventS
         CancellationToken cancellationToken)
     {
         await RegistrationLock.WaitAsync(cancellationToken);
-        ParticipantEvent publishedEvent;
         RegistrationResponse response;
         try
         {
@@ -191,20 +186,20 @@ public sealed class EventService(AppDb db, IRabbitPublisher publisher) : IEventS
 
             registration.IsCheckedIn = true;
             registration.CheckedInAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
-            response = ToResponse(registration);
-            publishedEvent = CreateEvent(
+            var publishedEvent = CreateEvent(
                 "ParticipantCheckedIn",
                 registration.EventItemId,
                 registration,
                 registration.Participant);
+            AddOutboxMessage("participant.checkedin", publishedEvent);
+            await db.SaveChangesAsync(cancellationToken);
+            response = ToResponse(registration);
         }
         finally
         {
             RegistrationLock.Release();
         }
 
-        await publisher.PublishAsync("participant.checkedin", publishedEvent, cancellationToken);
         return response;
     }
 
@@ -273,6 +268,14 @@ public sealed class EventService(AppDb db, IRabbitPublisher publisher) : IEventS
             participant.Email,
             registration.RegistrationCode,
             DateTimeOffset.UtcNow);
+
+    private void AddOutboxMessage(string routingKey, ParticipantEvent payload) =>
+        db.OutboxMessages.Add(new OutboxMessage
+        {
+            RoutingKey = routingKey,
+            Payload = JsonSerializer.Serialize(payload, JsonSerializerOptions.Web),
+            CreatedAt = DateTimeOffset.UtcNow
+        });
 
     private static string CreateRegistrationCode() =>
         $"EV{Guid.NewGuid():N}"[..18].ToUpperInvariant();

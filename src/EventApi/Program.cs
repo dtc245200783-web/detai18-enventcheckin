@@ -8,9 +8,10 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDb>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("Events") ?? "Data Source=events.db"));
+    options.UseSqlite(builder.Configuration.GetConnectionString("Events")));
 builder.Services.AddSingleton<IRabbitPublisher, RabbitPublisher>();
 builder.Services.AddScoped<IEventService, EventService>();
+builder.Services.AddHostedService<OutboxPublisher>();
 builder.Services.AddValidation();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
@@ -34,6 +35,17 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
     await db.Database.EnsureCreatedAsync();
+    await db.Database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS OutboxMessages (
+            Id INTEGER NOT NULL CONSTRAINT PK_OutboxMessages PRIMARY KEY AUTOINCREMENT,
+            RoutingKey TEXT NOT NULL,
+            Payload TEXT NOT NULL,
+            CreatedAt TEXT NOT NULL,
+            PublishedAt TEXT NULL
+        );
+        CREATE INDEX IF NOT EXISTS IX_OutboxMessages_PublishedAt
+            ON OutboxMessages (PublishedAt);
+        """);
     if (!await db.Events.AnyAsync())
     {
         db.Events.AddRange(
@@ -61,6 +73,7 @@ app.MapGet("/", () => TypedResults.Ok(new
     events = "/events",
     openApi = "/openapi/v1.json"
 })).WithSummary("API entry point");
+app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" }));
 app.MapEventEndpoints();
 app.MapRegistrationEndpoints();
 

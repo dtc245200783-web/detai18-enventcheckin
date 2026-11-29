@@ -13,19 +13,45 @@ public sealed class RabbitPublisher(IConfiguration configuration) : IRabbitPubli
     {
         var factory = new ConnectionFactory
         {
-            HostName = configuration["RabbitMQ:HostName"] ?? "localhost",
-            Port = configuration.GetValue("RabbitMQ:Port", 5672),
-            UserName = configuration["RabbitMQ:UserName"] ?? "guest",
-            Password = configuration["RabbitMQ:Password"] ?? "guest"
+            HostName = configuration["RabbitMQ:HostName"]!,
+            Port = configuration.GetValue<int>("RabbitMQ:Port"),
+            UserName = configuration["RabbitMQ:UserName"]!,
+            Password = configuration["RabbitMQ:Password"]!
         };
         await using var connection = await factory.CreateConnectionAsync(cancellationToken);
-        await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
+        await using var channel = await connection.CreateChannelAsync(
+            new CreateChannelOptions(
+                publisherConfirmationsEnabled: true,
+                publisherConfirmationTrackingEnabled: true),
+            cancellationToken);
         await channel.ExchangeDeclareAsync(
             "event.topic",
             ExchangeType.Topic,
             durable: true,
             cancellationToken: cancellationToken);
+        foreach (var queue in new[] { "dashboard.queue", "audit.queue" })
+        {
+            await channel.QueueDeclareAsync(
+                queue,
+                durable: true,
+                exclusive: false,
+                autoDelete: false,
+                cancellationToken: cancellationToken);
+            await channel.QueueBindAsync(
+                queue,
+                "event.topic",
+                "participant.*",
+                cancellationToken: cancellationToken);
+        }
+
         var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, JsonSerializerOptions.Web));
-        await channel.BasicPublishAsync("event.topic", routingKey, body, cancellationToken);
+        var properties = new BasicProperties { DeliveryMode = DeliveryModes.Persistent };
+        await channel.BasicPublishAsync(
+            "event.topic",
+            routingKey,
+            mandatory: true,
+            basicProperties: properties,
+            body,
+            cancellationToken);
     }
 }

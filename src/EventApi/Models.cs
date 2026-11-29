@@ -34,11 +34,21 @@ public sealed class Registration
     public bool IsCancelled { get; set; }
 }
 
+public sealed class OutboxMessage
+{
+    public long Id { get; set; }
+    public string RoutingKey { get; set; } = "";
+    public string Payload { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? PublishedAt { get; set; }
+}
+
 public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
     public DbSet<EventItem> Events => Set<EventItem>();
     public DbSet<Participant> Participants => Set<Participant>();
     public DbSet<Registration> Registrations => Set<Registration>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -59,5 +69,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             .HasOne(registration => registration.Participant)
             .WithMany(participant => participant.Registrations)
             .HasForeignKey(registration => registration.ParticipantId);
+        modelBuilder.Entity<OutboxMessage>()
+            .HasIndex(message => message.PublishedAt);
     }
 }

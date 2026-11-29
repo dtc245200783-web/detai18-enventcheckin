@@ -22,10 +22,10 @@ public sealed class Worker(IConfiguration configuration, ILogger<Worker> logger)
             {
                 var factory = new ConnectionFactory
                 {
-                    HostName = configuration["RabbitMQ:HostName"] ?? "localhost",
-                    Port = configuration.GetValue("RabbitMQ:Port", 5672),
-                    UserName = configuration["RabbitMQ:UserName"] ?? "guest",
-                    Password = configuration["RabbitMQ:Password"] ?? "guest"
+                    HostName = configuration["RabbitMQ:HostName"]!,
+                    Port = configuration.GetValue<int>("RabbitMQ:Port"),
+                    UserName = configuration["RabbitMQ:UserName"]!,
+                    Password = configuration["RabbitMQ:Password"]!
                 };
                 await using var connection = await factory.CreateConnectionAsync(stoppingToken);
                 await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
