@@ -25,9 +25,18 @@ public sealed class Worker(IConfiguration configuration, ILogger<Worker> logger)
                     HostName = configuration["RabbitMQ:HostName"]!,
                     Port = configuration.GetValue<int>("RabbitMQ:Port"),
                     UserName = configuration["RabbitMQ:UserName"]!,
-                    Password = configuration["RabbitMQ:Password"]!
+                    Password = configuration["RabbitMQ:Password"]!,
+                    AutomaticRecoveryEnabled = false
                 };
                 await using var connection = await factory.CreateConnectionAsync(stoppingToken);
+                var connectionClosed = new TaskCompletionSource(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                connection.ConnectionShutdownAsync += (_, args) =>
+                {
+                    logger.LogWarning("RabbitMQ connection closed: {Reason}", args.ReplyText);
+                    connectionClosed.TrySetResult();
+                    return Task.CompletedTask;
+                };
                 await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
                 await channel.ExchangeDeclareAsync(
                     Exchange,
@@ -66,7 +75,11 @@ public sealed class Worker(IConfiguration configuration, ILogger<Worker> logger)
                 };
                 await channel.BasicConsumeAsync(Queue, false, consumer, stoppingToken);
                 logger.LogInformation("AuditWorker subscribed on audit.queue to participant.*");
-                await Task.Delay(Timeout.Infinite, stoppingToken);
+                await Task.WhenAny(connectionClosed.Task, Task.Delay(Timeout.Infinite, stoppingToken));
+                if (!stoppingToken.IsCancellationRequested)
+                {
+                    throw new IOException("RabbitMQ connection closed.");
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
