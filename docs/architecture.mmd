@@ -1,0 +1,26 @@
+flowchart LR
+    Client["Browser / REST client"]
+    API["EventApi\nASP.NET Core Minimal API\nSQLite + transactional outbox"]
+    Broker["RabbitMQ\nTopic exchange: event.topic"]
+    Dashboard["DashboardService\nHTTP stats + SignalR"]
+    Audit["AuditWorker\nSQLite audit log"]
+    EventDb[("events.db\nEvents, Participants,\nRegistrations, OutboxMessages")]
+    AuditDb[("audit.db\nAuditLogs")]
+
+    Client -->|"REST / HTTP"| API
+    Client <-->|"SignalR /dashboardHub"| Dashboard
+    API <-->|"EF Core / SQLite"| EventDb
+    API -->|"Persistent publish\nparticipant.*"| Broker
+    Broker -->|"dashboard.queue\nmanual ack"| Dashboard
+    Broker -->|"audit.queue\nmanual ack"| Audit
+    Dashboard -->|"GET /stats\nGET /health"| Client
+    Audit -->|"Microsoft.Data.Sqlite"| AuditDb
+
+    subgraph Docker["Docker Compose network"]
+        API
+        Broker
+        Dashboard
+        Audit
+        EventDb
+        AuditDb
+    end

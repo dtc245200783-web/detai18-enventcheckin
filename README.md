@@ -134,3 +134,5 @@ Trong ứng dụng .NET, cấu hình RabbitMQ dùng các khóa `RabbitMQ:HostNam
 ## Git và sản phẩm nộp
 
 Lưu thay đổi theo các mốc phát triển có ý nghĩa bằng Git và đẩy repository cùng lịch sử commit lên GitHub. Báo cáo bài tập lớn, sơ đồ kiến trúc và hình minh họa là sản phẩm riêng cần chuẩn bị theo yêu cầu học phần.
+
+Bản thảo báo cáo kỹ thuật và sơ đồ kiến trúc nằm tại [docs/BaoCao.md](./docs/BaoCao.md) và [docs/architecture.mmd](./docs/architecture.mmd). Bản thảo có mục thông tin sinh viên cần điền và nhắc bổ sung ảnh demo trước khi nộp.
