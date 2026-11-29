@@ -1,6 +1,8 @@
 **/bin/
 **/obj/
 **/*.db
+**/*.db-*
 data/
+.env
 .vs/
 .idea/
