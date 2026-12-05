@@ -151,7 +151,7 @@ public sealed class EventService(AppDb db) : IEventService
 
     public async Task<RegistrationResponse> CheckInAsync(
         int registrationId,
-        CheckinRequest request,
+        CheckInRequest request,
         CancellationToken cancellationToken)
     {
         await RegistrationLock.WaitAsync(cancellationToken);

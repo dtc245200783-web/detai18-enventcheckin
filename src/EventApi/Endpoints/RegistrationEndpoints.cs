@@ -76,7 +76,7 @@ public static class RegistrationEndpoints
 
         app.MapPost("/registrations/{id:int}/checkin", async Task<Results<Ok<RegistrationResponse>, ProblemHttpResult>> (
             int id,
-            CheckinRequest request,
+            CheckInRequest request,
             IEventService service,
             CancellationToken cancellationToken) =>
         {

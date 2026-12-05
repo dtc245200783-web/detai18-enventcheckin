@@ -13,7 +13,7 @@ public sealed record RegisterRequest
 }
 
 /// <summary>Registration code used to check in an attendee.</summary>
-public sealed record CheckinRequest
+public sealed record CheckInRequest
 {
     [Required, StringLength(32, MinimumLength = 1)]
     public required string RegistrationCode { get; init; }

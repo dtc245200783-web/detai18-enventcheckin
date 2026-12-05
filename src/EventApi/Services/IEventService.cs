@@ -6,7 +6,7 @@ public interface IEventService
     Task<EventResponse> GetEventAsync(int id, CancellationToken cancellationToken);
     Task<RegistrationResponse> RegisterAsync(int eventId, RegisterRequest request, CancellationToken cancellationToken);
     Task CancelAsync(int registrationId, CancellationToken cancellationToken);
-    Task<RegistrationResponse> CheckInAsync(int registrationId, CheckinRequest request, CancellationToken cancellationToken);
+    Task<RegistrationResponse> CheckInAsync(int registrationId, CheckInRequest request, CancellationToken cancellationToken);
     Task<RegistrationResponse> GetRegistrationAsync(int registrationId, CancellationToken cancellationToken);
     Task<IReadOnlyList<RegistrationResponse>> GetRegistrationsAsync(int eventId, CancellationToken cancellationToken);
 }
