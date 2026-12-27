@@ -3,7 +3,7 @@
 Hệ thống mẫu sử dụng **C#, .NET 10, ASP.NET Core Minimal API, SQLite, RabbitMQ Topic Exchange và SignalR**. Các tiến trình được triển khai độc lập:
 
 - **EventApi** quản lý sự kiện, người tham dự, đăng ký và check-in trong SQLite.
-- **DashboardService** nhận sự kiện từ RabbitMQ, cung cấp thống kê và cập nhật giao diện qua SignalR.
+- **DashboardService** nhận sự kiện từ RabbitMQ, cung cấp thống kê realtime qua SignalR và giao diện prototype cho Participant/Admin/Staff.
 - **AuditWorker** nhận cùng sự kiện và lưu lịch sử độc lập trong SQLite.
 - EventApi gửi mã đăng ký qua SMTP; Docker Compose dùng Mailpit làm hộp thư thử nghiệm cục bộ.
 
@@ -29,8 +29,21 @@ Các địa chỉ mặc định:
 - Event API: <http://localhost:5080>
 - OpenAPI: <http://localhost:5080/openapi/v1.json>
 - Dashboard: <http://localhost:5081>
+- Dashboard realtime RabbitMQ: <http://localhost:5081/realtime.html>
 - Hộp thư thử nghiệm: <http://localhost:8025>
 - RabbitMQ Management: <http://localhost:15672>
+
+### Tài khoản demo giao diện
+
+Mở trang Dashboard để vào prototype. Chọn nhanh một vai trò ở màn hình đăng nhập; mật khẩu demo chung là `demo123`:
+
+| Vai trò | Email demo |
+|---|---|
+| Người tham gia | `participant@demo.local` |
+| Quản trị viên | `admin@demo.local` |
+| Nhân viên check-in | `staff@demo.local` |
+
+Các thao tác giao diện (quản lý sự kiện, đăng ký, vé, danh sách và check-in) dùng dữ liệu mẫu lưu trong `localStorage` của trình duyệt, độc lập với API/SQLite. Đây là prototype để trình diễn UX, không phải xác thực hoặc lưu trữ production. Dashboard realtime hiện có vẫn được giữ tại `/realtime.html`.
 
 RabbitMQ Management đăng nhập bằng `RABBITMQ_USER` và `RABBITMQ_PASSWORD` trong `.env`. Các giá trị mẫu chỉ dùng cho môi trường phát triển; hãy thay bằng thông tin phù hợp trước khi triển khai thật.
 

@@ -109,6 +109,7 @@ Mã nguồn sơ đồ Mermaid: [architecture.mmd](./architecture.mmd).
 - Cung cấp giao diện web, `GET /stats`, `GET /health` và SignalR hub `/dashboardHub`.
 - Nhận message từ `dashboard.queue`, cập nhật thống kê trong bộ nhớ và phát `EventUpdated` đến client SignalR.
 - Consumer chỉ acknowledge sau khi xử lý thành công; khi gặp lỗi, message được nack và requeue.
+- Trang `/` là prototype UX Participant/Admin/Staff, dùng tài khoản demo và `localStorage`; các thao tác prototype không ghi vào database nghiệp vụ. Dashboard SignalR gốc được giữ tại `/realtime.html`.
 
 **AuditWorker**
 
@@ -251,6 +252,22 @@ Mailpit hiển thị email gửi mã đăng ký cho người tham dự:
 ![Email chứa mã đăng ký trong Mailpit](./email-demo.png)
 
 Các ảnh được chụp từ lần chạy Docker Compose với dữ liệu demo `Demo Attendee`. Trước khi nộp chính thức, cần thay thông tin demo nếu yêu cầu học phần không cho phép dùng dữ liệu minh họa và bổ sung họ tên sinh viên/giảng viên còn thiếu. Windows Application Control trước đây đã chặn chạy trực tiếp một số DLL .NET; triển khai Docker Compose đã được kiểm tra thay thế.
+
+### 8.2. Giao diện prototype Participant/Admin/Staff
+
+Prototype có các luồng khám phá và đăng ký sự kiện, quản lý sự kiện và đăng ký, thống kê/báo cáo, cùng quầy check-in tra cứu mã và ngăn check-in trùng. Ba vai trò dùng tài khoản demo; dữ liệu giao diện chỉ lưu trong `localStorage`, không thay thế xác thực hoặc dữ liệu của EventApi.
+
+**Người tham gia — trang chủ và sự kiện nổi bật:**
+
+![Giao diện prototype người tham gia](./prototype-participant.png)
+
+**Quản trị viên — dashboard, thống kê và đăng ký gần đây:**
+
+![Giao diện prototype quản trị viên](./prototype-admin.png)
+
+**Nhân viên — chọn sự kiện và quầy quét/tra cứu vé:**
+
+![Giao diện prototype nhân viên check-in](./prototype-staff-checkin.png)
 
 ## 9. Đánh giá và hướng phát triển
 
