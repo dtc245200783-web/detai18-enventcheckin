@@ -18,6 +18,13 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_WEB_PORT:-8025}:8025"
+    restart: unless-stopped
+
   event-api:
     build:
       context: .
@@ -30,6 +37,12 @@ services:
       RabbitMQ__Port: 5672
       RabbitMQ__UserName: ${RABBITMQ_USER:-eventcheckin}
       RabbitMQ__Password: ${RABBITMQ_PASSWORD:-eventcheckin-dev-only}
+      Email__SmtpHost: ${SMTP_HOST:-mailpit}
+      Email__SmtpPort: ${SMTP_PORT:-1025}
+      Email__From: ${EMAIL_FROM:-noreply@eventcheckin.local}
+      Email__EnableSsl: ${EMAIL_ENABLE_SSL:-false}
+      Email__UserName: ${SMTP_USERNAME:-}
+      Email__Password: ${SMTP_PASSWORD:-}
     ports:
       - "${EVENT_API_PORT:-5080}:8080"
     volumes:
@@ -37,6 +50,8 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     restart: unless-stopped
 
   dashboard-service:

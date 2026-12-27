@@ -10,8 +10,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDb>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Events")));
 builder.Services.AddSingleton<IRabbitPublisher, RabbitPublisher>();
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddScoped<IEventService, EventService>();
 builder.Services.AddHostedService<OutboxPublisher>();
+builder.Services.AddHostedService<EmailOutboxPublisher>();
 builder.Services.AddValidation();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
@@ -45,6 +47,16 @@ await using (var scope = app.Services.CreateAsyncScope())
         );
         CREATE INDEX IF NOT EXISTS IX_OutboxMessages_PublishedAt
             ON OutboxMessages (PublishedAt);
+        CREATE TABLE IF NOT EXISTS EmailOutboxMessages (
+            Id INTEGER NOT NULL CONSTRAINT PK_EmailOutboxMessages PRIMARY KEY AUTOINCREMENT,
+            Recipient TEXT NOT NULL,
+            Subject TEXT NOT NULL,
+            Body TEXT NOT NULL,
+            CreatedAt TEXT NOT NULL,
+            SentAt TEXT NULL
+        );
+        CREATE INDEX IF NOT EXISTS IX_EmailOutboxMessages_SentAt
+            ON EmailOutboxMessages (SentAt);
         """);
     if (!await db.Events.AnyAsync())
     {

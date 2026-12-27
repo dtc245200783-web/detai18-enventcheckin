@@ -15,3 +15,8 @@ public interface IRabbitPublisher
 {
     Task PublishAsync(string routingKey, ParticipantEvent payload, CancellationToken cancellationToken);
 }
+
+public interface IEmailSender
+{
+    Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken);
+}

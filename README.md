@@ -5,6 +5,7 @@ Hệ thống mẫu sử dụng **C#, .NET 10, ASP.NET Core Minimal API, SQLite, 
 - **EventApi** quản lý sự kiện, người tham dự, đăng ký và check-in trong SQLite.
 - **DashboardService** nhận sự kiện từ RabbitMQ, cung cấp thống kê và cập nhật giao diện qua SignalR.
 - **AuditWorker** nhận cùng sự kiện và lưu lịch sử độc lập trong SQLite.
+- EventApi gửi mã đăng ký qua SMTP; Docker Compose dùng Mailpit làm hộp thư thử nghiệm cục bộ.
 
 Mỗi service .NET có Dockerfile riêng. Docker Compose tạo network để các container liên lạc qua service name (`rabbitmq`), đồng thời duy trì dữ liệu qua named volumes.
 
@@ -28,6 +29,7 @@ Các địa chỉ mặc định:
 - Event API: <http://localhost:5080>
 - OpenAPI: <http://localhost:5080/openapi/v1.json>
 - Dashboard: <http://localhost:5081>
+- Hộp thư thử nghiệm: <http://localhost:8025>
 - RabbitMQ Management: <http://localhost:15672>
 
 RabbitMQ Management đăng nhập bằng `RABBITMQ_USER` và `RABBITMQ_PASSWORD` trong `.env`. Các giá trị mẫu chỉ dùng cho môi trường phát triển; hãy thay bằng thông tin phù hợp trước khi triển khai thật.
@@ -48,7 +50,7 @@ docker compose down
 
 ## Chạy trực tiếp bằng .NET
 
-Khởi động RabbitMQ trước (có thể chạy riêng bằng `docker compose up -d rabbitmq`), sau đó mở ba terminal tại thư mục gốc:
+Khởi động RabbitMQ và Mailpit trước (có thể chạy riêng bằng `docker compose up -d rabbitmq mailpit`), sau đó mở ba terminal tại thư mục gốc:
 
 ```powershell
 dotnet run --project src\EventApi
@@ -91,6 +93,8 @@ Content-Type: application/json
 {"participantName":"Nguyen Van An","email":"an@example.com"}
 ```
 
+Mã đăng ký được gửi đến email đã nhập. Khi chạy bằng Docker Compose, mở <http://localhost:8025> để xem email trong Mailpit; Mailpit chỉ nhận email thử nghiệm, không gửi thư ra ngoài.
+
 Check-in bằng mã trả về ở bước đăng ký:
 
 ```http
@@ -121,13 +125,19 @@ Hệ thống kiểm tra email trùng không phân biệt hoa-thường trong cù
 | `RABBITMQ_MANAGEMENT_PORT` | Cổng quản trị trên máy host | `15672` |
 | `EVENT_API_PORT` | Cổng API trên máy host | `5080` |
 | `DASHBOARD_PORT` | Cổng Dashboard trên máy host | `5081` |
+| `MAILPIT_SMTP_PORT` | Cổng SMTP thử nghiệm trên máy host | `1025` |
+| `MAILPIT_WEB_PORT` | Giao diện hộp thư Mailpit | `8025` |
+| `SMTP_HOST` / `SMTP_PORT` | Máy chủ và cổng SMTP mà EventApi sử dụng | `mailpit` / `1025` |
+| `EMAIL_FROM` | Địa chỉ người gửi email | `noreply@eventcheckin.local` |
+| `EMAIL_ENABLE_SSL` | Bật TLS cho SMTP bên ngoài | `false` |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | Tài khoản SMTP bên ngoài (để trống với Mailpit) | *(để trống)* |
 | `ASPNETCORE_ENVIRONMENT` | Môi trường ASP.NET Core | `Development` |
 
-Trong ứng dụng .NET, cấu hình RabbitMQ dùng các khóa `RabbitMQ:HostName`, `RabbitMQ:Port`, `RabbitMQ:UserName`, `RabbitMQ:Password`; cấu hình connection string dùng `ConnectionStrings:Events`, và audit DB dùng `AuditDatabase:Path`. Các biến môi trường .NET tương ứng dùng dấu gạch dưới kép, ví dụ `RabbitMQ__HostName`.
+Trong ứng dụng .NET, cấu hình RabbitMQ dùng các khóa `RabbitMQ:HostName`, `RabbitMQ:Port`, `RabbitMQ:UserName`, `RabbitMQ:Password`; SMTP dùng `Email:SmtpHost`, `Email:SmtpPort`, `Email:From`, `Email:EnableSsl`, `Email:UserName`, `Email:Password`; connection string dùng `ConnectionStrings:Events`, và audit DB dùng `AuditDatabase:Path`. Các biến môi trường .NET tương ứng dùng dấu gạch dưới kép, ví dụ `RabbitMQ__HostName`. Khi dùng SMTP bên ngoài, đặt `SMTP_HOST`, `SMTP_PORT` cùng `SMTP_USERNAME` và `SMTP_PASSWORD` trong `.env`.
 
 ## Cơ sở dữ liệu và logging
 
-- **EventApi**: SQLite gồm Events, Participants, Registrations và OutboxMessages.
+- **EventApi**: SQLite gồm Events, Participants, Registrations, OutboxMessages và EmailOutboxMessages.
 - **AuditWorker**: SQLite riêng gồm bảng AuditLogs với payload sự kiện gốc.
 - Các ứng dụng dùng logging provider mặc định của .NET; log khởi động, kết nối RabbitMQ, publish, nhận và lỗi xử lý có thể theo dõi bằng `docker compose logs`.
 

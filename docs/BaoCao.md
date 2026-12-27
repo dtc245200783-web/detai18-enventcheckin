@@ -4,16 +4,16 @@
 
 ### Hệ thống đăng ký sự kiện và check-in
 
-> Bản thảo báo cáo kỹ thuật. Sinh viên cần điền thông tin cá nhân/lớp học phần và bổ sung ảnh chụp màn hình kết quả demo trước khi nộp chính thức.
+> Báo cáo kỹ thuật kèm ảnh demo. Cần bổ sung họ tên sinh viên và giảng viên trước khi nộp chính thức.
 
 | Thông tin | Giá trị |
 |---|---|
 | Học phần | Phát triển ứng dụng phân tán |
 | Đề tài | Hệ thống đăng ký sự kiện và check-in |
-| Sinh viên | *(bổ sung)* |
-| Mã sinh viên | *(bổ sung)* |
-| Lớp học phần | *(bổ sung)* |
-| Giảng viên | *(bổ sung)* |
+| Sinh viên | *(chưa cung cấp)* |
+| Mã sinh viên | dtc245200783 |
+| Lớp học phần | CNTT k23M |
+| Giảng viên | *(chưa cung cấp)* |
 | Năm học | 2026 |
 
 ## Tóm tắt
@@ -43,6 +43,7 @@ Mục tiêu của hệ thống:
 | API | ASP.NET Core Minimal API |
 | Dashboard | ASP.NET Core, SignalR, HTML/JavaScript |
 | Message broker | RabbitMQ Topic Exchange |
+| Email | SMTP; Mailpit làm hộp thư local khi demo |
 | Lưu trữ nghiệp vụ | SQLite, Entity Framework Core |
 | Lưu audit | SQLite, Microsoft.Data.Sqlite |
 | Đóng gói | Dockerfile riêng cho từng service .NET |
@@ -92,8 +93,9 @@ Mã nguồn sơ đồ Mermaid: [architecture.mmd](./architecture.mmd).
 - Là ASP.NET Core Minimal API, lắng nghe cổng 8080 trong container và cổng 5080 trên máy host theo mặc định.
 - Quản lý Events, Participants và Registrations trong `events.db`.
 - Thực thi kiểm tra sức chứa, email trùng trong cùng sự kiện, trạng thái hủy và check-in.
-- Ghi outbox message trong cùng cơ sở dữ liệu với thay đổi nghiệp vụ.
+- Ghi message RabbitMQ và email đăng ký vào các outbox trong cùng transaction nghiệp vụ.
 - Outbox publisher gửi message lên RabbitMQ và cập nhật trạng thái đã publish khi broker xác nhận.
+- Email outbox gửi mã đăng ký qua SMTP; lỗi gửi được ghi log và thử lại.
 
 **RabbitMQ**
 
@@ -124,6 +126,7 @@ Mã nguồn sơ đồ Mermaid: [architecture.mmd](./architecture.mmd).
 - `Participants`: họ tên, email và email chuẩn hóa.
 - `Registrations`: liên kết sự kiện/người tham dự, mã đăng ký, trạng thái hủy và check-in.
 - `OutboxMessages`: routing key, payload, thời điểm tạo và thời điểm publish.
+- `EmailOutboxMessages`: người nhận, tiêu đề, nội dung, thời điểm tạo và thời điểm gửi.
 
 Các unique index giúp ngăn email chuẩn hóa trùng và nhiều registration cho cùng cặp sự kiện/người tham dự. Registration được tái sử dụng khi người tham dự đăng ký lại sau khi đã hủy.
 
@@ -153,6 +156,7 @@ Docker Compose gắn named volumes cho RabbitMQ, EventApi và AuditWorker. Dữ 
 Quy tắc chính:
 
 - Không cho đăng ký nếu sự kiện đã hết chỗ hoặc email đã có registration đang hoạt động.
+- Sau khi đăng ký, mã đăng ký được gửi qua email; trong Compose, email được xem tại giao diện Mailpit trên cổng 8025.
 - Email được chuẩn hóa để so sánh không phân biệt hoa/thường.
 - Mỗi registration có mã check-in riêng.
 - Không cho check-in registration đã hủy hoặc đã check-in; không cho hủy sau check-in.
@@ -172,6 +176,8 @@ Các request mẫu được lưu trong [EventApi.http](../src/EventApi/EventApi.
 6. Nếu kết nối hoặc publish lỗi, outbox vẫn được giữ và worker thử lại.
 
 Transactional outbox tránh tình huống dữ liệu nghiệp vụ đã commit nhưng message bị mất do broker tạm thời không sẵn sàng. Cơ chế này có thể gửi lại một message nếu tiến trình dừng sau khi broker nhận message nhưng trước khi cập nhật `PublishedAt`; do đó hệ thống hướng tới giao nhận ít nhất một lần, không tuyên bố exactly-once.
+
+Email đăng ký cũng được ghi vào `EmailOutboxMessages` cùng transaction với registration. Worker SMTP gửi các email đang chờ và cập nhật `SentAt` sau khi SMTP chấp nhận thư; lỗi được ghi log và thử lại. Với Docker Compose, Mailpit nhận email thử nghiệm và hiển thị chúng tại <http://localhost:8025>, không chuyển tiếp ra ngoài.
 
 ### 6.2. Luồng consume
 
@@ -204,6 +210,7 @@ Mặc định:
 
 - API: <http://localhost:5080>
 - Dashboard: <http://localhost:5081>
+- Hộp thư thử nghiệm Mailpit: <http://localhost:8025>
 - RabbitMQ Management: <http://localhost:15672>
 - OpenAPI: <http://localhost:5080/openapi/v1.json>
 
@@ -231,9 +238,19 @@ Các kiểm tra đã thực hiện trong quá trình hoàn thiện mã nguồn:
 - Đã thử tạo và hủy registration khi RabbitMQ ngừng hoạt động; request nghiệp vụ vẫn thành công và sự kiện nằm trong outbox.
 - Sau khi RabbitMQ hoạt động lại, hai message đang chờ được publish và thấy trong `dashboard.queue`/`audit.queue`.
 
-**Kết quả chạy Docker Compose:** cả bốn container khởi động, RabbitMQ đạt trạng thái healthy, EventApi và Dashboard trả HTTP 200 ở endpoint `/health`. Luồng đăng ký và check-in cập nhật thống kê Dashboard; AuditWorker ghi log đã lưu cả hai sự kiện. Khi dừng RabbitMQ, tạo đăng ký rồi khởi động broker lại, subscriber kết nối lại và Dashboard nhận sự kiện đang chờ.
+**Kết quả chạy Docker Compose:** các container khởi động, RabbitMQ đạt trạng thái healthy, EventApi và Dashboard trả HTTP 200 ở endpoint `/health`. Luồng đăng ký và check-in cập nhật thống kê Dashboard; AuditWorker ghi log đã lưu cả hai sự kiện. Email đăng ký được ghi vào email outbox; khi chạy Compose, có thể xem email tại Mailpit trên cổng 8025. Khi dừng RabbitMQ, tạo đăng ký rồi khởi động broker lại, subscriber kết nối lại và Dashboard nhận sự kiện đang chờ.
 
-**Việc cần hoàn thiện trước khi nộp chính thức:** điền thông tin sinh viên/lớp học phần ở trang bìa và chụp ảnh màn hình thực tế trong buổi demo để bổ sung vào báo cáo. Windows Application Control trước đây đã chặn chạy trực tiếp một số DLL .NET; triển khai Docker Compose đã được kiểm tra thay thế.
+### 8.1. Ảnh demo
+
+Dashboard nhận hai sự kiện đăng ký và check-in realtime qua RabbitMQ/SignalR:
+
+![Dashboard realtime sau đăng ký và check-in](./dashboard-demo.png)
+
+Mailpit hiển thị email gửi mã đăng ký cho người tham dự:
+
+![Email chứa mã đăng ký trong Mailpit](./email-demo.png)
+
+Các ảnh được chụp từ lần chạy Docker Compose với dữ liệu demo `Demo Attendee`. Trước khi nộp chính thức, cần thay thông tin demo nếu yêu cầu học phần không cho phép dùng dữ liệu minh họa và bổ sung họ tên sinh viên/giảng viên còn thiếu. Windows Application Control trước đây đã chặn chạy trực tiếp một số DLL .NET; triển khai Docker Compose đã được kiểm tra thay thế.
 
 ## 9. Đánh giá và hướng phát triển
 

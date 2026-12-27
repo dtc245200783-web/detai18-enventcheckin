@@ -4,13 +4,15 @@ flowchart LR
     Broker["RabbitMQ\nTopic exchange: event.topic"]
     Dashboard["DashboardService\nHTTP stats + SignalR"]
     Audit["AuditWorker\nSQLite audit log"]
-    EventDb[("events.db\nEvents, Participants,\nRegistrations, OutboxMessages")]
+    Mailpit["Mailpit\nSMTP test inbox"]
+    EventDb[("events.db\nEvents, Participants,\nRegistrations, RabbitMQ + email outboxes")]
     AuditDb[("audit.db\nAuditLogs")]
 
     Client -->|"REST / HTTP"| API
     Client <-->|"SignalR /dashboardHub"| Dashboard
     API <-->|"EF Core / SQLite"| EventDb
     API -->|"Persistent publish\nparticipant.*"| Broker
+    API -->|"Email outbox / SMTP"| Mailpit
     Broker -->|"dashboard.queue\nmanual ack"| Dashboard
     Broker -->|"audit.queue\nmanual ack"| Audit
     Dashboard -->|"GET /stats\nGET /health"| Client
@@ -21,6 +23,7 @@ flowchart LR
         Broker
         Dashboard
         Audit
+        Mailpit
         EventDb
         AuditDb
     end

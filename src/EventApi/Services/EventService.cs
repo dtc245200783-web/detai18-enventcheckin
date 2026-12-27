@@ -104,6 +104,15 @@ public sealed class EventService(AppDb db) : IEventService
             response = ToResponse(registration);
             var publishedEvent = CreateEvent("ParticipantRegistered", eventItem.Id, registration, participant);
             AddOutboxMessage("participant.registered", publishedEvent);
+            db.EmailOutboxMessages.Add(new EmailOutboxMessage
+            {
+                Recipient = participant.Email,
+                Subject = $"Mã đăng ký: {eventItem.Name}",
+                Body = $"Xin chào {participant.FullName},\n\n" +
+                       $"Bạn đã đăng ký tham dự sự kiện \"{eventItem.Name}\".\n" +
+                       $"Mã đăng ký dùng để check-in: {registration.RegistrationCode}\n\n" +
+                       "Vui lòng giữ lại mã này để check-in tại sự kiện."
+            });
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }

@@ -43,12 +43,23 @@ public sealed class OutboxMessage
     public DateTimeOffset? PublishedAt { get; set; }
 }
 
+public sealed class EmailOutboxMessage
+{
+    public long Id { get; set; }
+    public string Recipient { get; set; } = "";
+    public string Subject { get; set; } = "";
+    public string Body { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
+}
+
 public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
     public DbSet<EventItem> Events => Set<EventItem>();
     public DbSet<Participant> Participants => Set<Participant>();
     public DbSet<Registration> Registrations => Set<Registration>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<EmailOutboxMessage> EmailOutboxMessages => Set<EmailOutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -71,5 +82,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             .HasForeignKey(registration => registration.ParticipantId);
         modelBuilder.Entity<OutboxMessage>()
             .HasIndex(message => message.PublishedAt);
+        modelBuilder.Entity<EmailOutboxMessage>()
+            .HasIndex(message => message.SentAt);
     }
 }
